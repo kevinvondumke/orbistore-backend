@@ -1,6 +1,5 @@
 import express from 'express';
 import helmet from 'helmet';
-import cors from 'cors';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import healthRoutes from './routes/health.js';
@@ -8,7 +7,7 @@ import { stripeWebhook } from './controllers/payment.controller.js';
 import { registerRoutes } from './routes/index.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { apiRateLimiter } from './middlewares/rate-limit.js';
-import { requireTrustedOrigin } from './middlewares/origin.js';
+import { corsMiddleware, requireTrustedOrigin } from './middlewares/origin.js';
 import { resolveTenant } from './middlewares/tenant.middleware.js';
 import { NotFoundError } from './utils/errors.js';
 import { env } from './config/env.js';
@@ -43,18 +42,8 @@ app.use(helmet({
     }
 }));
 
-// CORS CONFIGURATION (Allows configured CLIENT_URL, Postman/curl, and dev multi-tenant subdomains)
-app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || origin === env.CLIENT_URL || origin.includes('localhost') || origin.includes('127.0.0.1')) {
-            return callback(null, true);
-        }
-        return callback(null, true);
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant', 'x-tenant-id']
-}));
+// Shared exact-origin policy; webhook signature protection remains separate.
+app.use(corsMiddleware);
 
 // STRIPE WEBHOOK ROUTE + RAW BODY PARSING
 app.post('/api/payments/webhook', express.raw(

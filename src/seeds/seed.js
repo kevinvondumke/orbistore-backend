@@ -30,12 +30,12 @@ export async function seedDatabase(targetUri) {
     ]);
 
     await Promise.all([
-        Tenant.collection.dropIndexes().catch(() => {}),
-        User.collection.dropIndexes().catch(() => {}),
-        Category.collection.dropIndexes().catch(() => {}),
-        Product.collection.dropIndexes().catch(() => {}),
-        Order.collection.dropIndexes().catch(() => {}),
-        RateLimit.collection.dropIndexes().catch(() => {})
+        Tenant.collection.dropIndexes().catch(() => { }),
+        User.collection.dropIndexes().catch(() => { }),
+        Category.collection.dropIndexes().catch(() => { }),
+        Product.collection.dropIndexes().catch(() => { }),
+        Order.collection.dropIndexes().catch(() => { }),
+        RateLimit.collection.dropIndexes().catch(() => { })
     ]);
 
     for (const model of [Tenant, User, Category, Product, Order, RateLimit]) {
@@ -73,7 +73,8 @@ export async function seedDatabase(targetUri) {
         name: 'Marcus Rivera',
         email: 'marcus@grandlatte.com',
         password: defaultPassword,
-        role: 'merchant'
+        role: 'merchant',
+        tenantRole: 'owner',
     });
 
     const grandlatteTenant = await Tenant.create({
@@ -129,7 +130,8 @@ export async function seedDatabase(targetUri) {
         name: 'Chloe Zhang',
         email: 'chloe@boutiquetea.com',
         password: defaultPassword,
-        role: 'merchant'
+        role: 'merchant',
+        tenantRole: 'owner',
     });
 
     const teaTenant = await Tenant.create({

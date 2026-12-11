@@ -51,6 +51,7 @@ export const register = async (req, res, next) => {
                 name: user.name,
                 role: user.role,
                 tenantId: user.tenantId,
+                tenantRole: user.tenantRole,
                 avatarUrl: user.avatarUrl,
             },
         });
@@ -100,6 +101,22 @@ export const login = async (req, res, next) => {
         next(error);
     }
 };
+
+// RESTORE PUBLIC USER STATE FROM THE AUTHENTICATED COOKIE
+/** @type {import('express').RequestHandler} */
+export function getSession(req, res) {
+    const user = req.user;
+    res.set('Cache-Control', 'no-store');
+    return res.json({ user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        tenantId: user.tenantId,
+        tenantRole: user.tenantRole,
+        avatarUrl: user.avatarUrl,
+    } });
+}
 
 // LOGOUT USER BY CLEARING TOKEN COOKIE
 /**

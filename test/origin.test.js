@@ -1,44 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requireTrustedOrigin } from '../src/middlewares/origin.js';
+import { createOriginPolicy } from '../src/middlewares/origin-policy.js';
 import { ForbiddenError } from '../src/utils/errors.js';
 
-test('Origin Middleware: requireTrustedOrigin', async (t) => {
-    await t.test('allows GET and HEAD requests without origin check', () => {
-        let called = false;
-        requireTrustedOrigin({ method: 'GET', get: () => 'http://evil.com' }, {}, (err) => {
-            if (!err) called = true;
-        });
-        assert.equal(called, true);
+// CREATE A POLICY + TEST CONFIGURATION -> FAKE REQUEST
+function invoke(method, origin, mode = 'development') {
+    const { requireTrustedOrigin } = createOriginPolicy({
+        NODE_ENV: mode, CLIENT_URL: 'https://orbistore.netlify.app',
     });
+    const calls = [];
+    requireTrustedOrigin({ method, get: () => origin }, {}, error => calls.push(error));
+    assert.equal(calls.length, 1);
+    return calls[0];
+}
 
-    await t.test('allows Postman / non-browser requests without Origin header in dev mode', () => {
-        let called = false;
-        requireTrustedOrigin({ method: 'POST', get: () => undefined }, {}, (err) => {
-            if (!err) called = true;
-        });
-        assert.equal(called, true);
-    });
-
-    await t.test('allows localhost frontend origins in dev mode', () => {
-        let called = false;
-        requireTrustedOrigin({ method: 'POST', get: () => 'http://localhost:5173' }, {}, (err) => {
-            if (!err) called = true;
-        });
-        assert.equal(called, true);
-
-        let subdomainCalled = false;
-        requireTrustedOrigin({ method: 'POST', get: () => 'http://grandlatte.localhost:5173' }, {}, (_err) => {
-            if (!subdomainCalled) subdomainCalled = true;
-        });
-        assert.equal(subdomainCalled, true);
-    });
-
-    await t.test('rejects external untrusted origins', () => {
-        let capturedErr = null;
-        requireTrustedOrigin({ method: 'POST', get: () => 'http://malicious-attacker.com' }, {}, (err) => {
-            capturedErr = err;
-        });
-        assert.ok(capturedErr instanceof ForbiddenError);
-    });
+// TEST 'https://attacker.example' ON SAFE METHODS
+test('safe methods bypass mutation-origin checks', () => {
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+        assert.equal(invoke(method, 'https://attacker.example'), undefined);
+    }
+});
+test('development permits missing Origin and exactly listed local origins', () => {
+    for (const origin of [
+        undefined,
+        'http://localhost:5173',
+        'http://127.0.0.1:5173'
+    ]) {
+        assert.equal(invoke('POST', origin), undefined);
+    }
+});
+test('spoofed hosts and unlisted local subdomains are rejected', () => {
+    for (const origin of [
+        'https://localhost.attacker.example',
+        'https://127.0.0.1.attacker.example',
+        'http://grandlatte.localhost:5173'
+    ]) {
+        assert.ok(invoke('POST', origin) instanceof ForbiddenError);
+    }
+});
+test('production rejects missing Origin', () => {
+    assert.ok(invoke('POST', undefined, 'production') instanceof ForbiddenError);
 });
