@@ -1,4 +1,5 @@
 import Product from '../models/product.model.js';
+import Category from '../models/category.model.js';
 import { BadRequestError, NotFoundError } from '../utils/errors.js';
 
 // GET ALL PRODUCTS (PUBLIC) + PAGINATION | (SCOPED TO CURRENT TENANT)
@@ -19,6 +20,20 @@ export const getProducts = async (req, res, next) => {
         next(error);
     }
 };
+
+// GET MY PRODUCTS (MERCHANT ONLY)
+/** @type {import('express').RequestHandler} */
+export const getMyProducts = async (req, res, next) => {
+    try {
+        const query = { tenantId: req.user.tenantId };
+        const products = await Product.find(query);
+
+        return res.json(products);
+    } catch (error) {
+        next(error);
+    }
+};
+
 
 // GET SINGLE PRODUCT (PUBLIC)
 /** @type {import('express').RequestHandler} */
@@ -49,6 +64,14 @@ export const createProduct = async (req, res, next) => {
             throw new BadRequestError('A target store is required to create products.');
         }
 
+        const categoryId = req.body.categoryId;
+        if (categoryId) {
+            const category = await Category.findOne({ _id: categoryId, tenantId });
+            if (!category) {
+                throw new BadRequestError('Invalid category ID for this store.');
+            }
+        }
+
         const product = await Product.create({ ...req.body, tenantId });
         return res.status(201).json(product);
     } catch (error) {
@@ -63,6 +86,17 @@ export const updateProduct = async (req, res, next) => {
         const query = { _id: req.params.id };
         if (req.user && req.user.role !== 'admin') {
             query.tenantId = req.user.tenantId;
+        }
+
+        const categoryId = req.body.categoryId;
+        if (categoryId) {
+            const existingProduct = await Product.findOne(query);
+            if (!existingProduct) throw new NotFoundError('Product not found or unathorized.');
+
+            const category = await Category.findOne({ _id: categoryId, tenantId: existingProduct.tenantId });
+            if (!category) {
+                throw new BadRequestError('Invalid category ID for this store.');
+            }
         }
 
         const product = await Product.findOneAndUpdate(

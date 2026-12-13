@@ -60,10 +60,11 @@ CORS alone is not the CSRF defense.
 | POST /api/auth/login | Set auth_token cookie |
 | POST /api/auth/logout | Clear cookie |
 | GET /api/products | Public paginated list |
+| GET /api/products/my-products | Merchant's own products, including inactive products |
 | GET /api/products/:id | Public product detail |
-| POST /api/products | Admin create, strict validated fields |
-| PUT /api/products/:id | Admin partial update; unknown fields/operators rejected |
-| DELETE /api/products/:id | Admin deletion by exact ID |
+| POST /api/products | Merchant or platform admin creates a product in a target store |
+| PUT /api/products/:id | Merchant or platform admin updates selected fields |
+| DELETE /api/products/:id | Merchant or platform admin deletes a product by exact ID |
 | POST /api/orders | Authenticated order creation |
 | GET /api/orders/myorders | Owner's paginated orders |
 | GET /api/orders | Admin paginated orders |
@@ -76,6 +77,27 @@ Lists accept `?page=1&limit=20`, maximum limit 100. Responses remain arrays.
 Admin fulfillment uses `{ "fulfillmentStatus": "processing" }`, followed by
 `shipped`, then `delivered`. Only paid orders can advance. Direct paymentStatus
 updates are rejected; verified Stripe events control payment state.
+
+## Product Field Contract
+
+| Classification | Fields |
+| --- | --- |
+| Required on creation | name, slug, price |
+| Optional | description, sku, compareAtPrice, categoryId |
+| Optional with defaults | `stock = 0`, `images = []`, `tags = []`, `isActive = true` |
+| Server-controlled | _id, tenantId, currency, pricingVersion, createdAt, updatedAt |
+
+Merchants manage only their own store's products. A platform admin must select
+a target store when creating a product. If supplied, `categoryId` must identify
+an existing category in the product's store.
+
+Supply a lowercase slug with letters, digits and single hyphens between words.
+Each store enforces unique slugs and unique SKUs when supplied. Duplicates
+return `409`. Different stores can reuse the same values.
+
+`PUT` requires at least one editable field and preserves omitted fields.
+Both writes reject unknown keys, update operators and server-controlled fields
+such as `tenantId` with `400`.
 
 ## Order prices, stock, and payments
 

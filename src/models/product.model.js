@@ -21,12 +21,24 @@ const productSchema = new mongoose.Schema({
     },
     slug: {
         type: String,
-        required: true
+        required: true,
+        maxLength: 50,
+        trim: true,
+        match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+        lowercase: true
     },
     sku: {
-        type: String
+        type: String,
+        maxLength: 50,
+        minlength: 1,
+        trim: true
     },
-    description: String,
+    description: {
+        type: String,
+        maxLength: 10000,
+        minlength: 1,
+        trim: true
+    },
     price: {
         type: Number,
         required: true,
@@ -40,7 +52,18 @@ const productSchema = new mongoose.Schema({
             }
         }
     },
-    compareAtPrice: Number,
+    compareAtPrice: {
+        type: Number,
+        min: 0,
+        validate: value => {
+            try {
+                dollarsToMinor(value);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+    },
     currency: {
         type: String,
         default: 'USD',
@@ -63,7 +86,19 @@ const productSchema = new mongoose.Schema({
         default: true,
         index: true
     },
-    tags: [String],
+    tags: {
+        type: [{
+            type: String,
+            trim: true,
+            minlength: 1,
+            maxlength: 50
+        }],
+        default: [],
+        validate: {
+            validator: tags => tags.length <= 20,
+            message: 'A product can have at most 20 tags'
+        }
+    },
 }, { timestamps: true });
 
 // INDEXES

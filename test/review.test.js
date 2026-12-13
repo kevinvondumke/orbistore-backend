@@ -57,10 +57,39 @@ test('auth schema enforces UTF-8 bytes and supports real names and empty avatars
     assert.equal(loginSchema.safeParse({ email: base.email, password: 'x'.repeat(73) }).success, false);
 });
 test('product schemas reject operators, empty updates and invalid prices/stock', () => {
-    for (const body of [{ name: 'A', price: -1 }, { name: 'A', price: 1.001 },
-        { name: 'A', price: 1, stock: 1.5 }, { name: 'A', price: 1, $set: { stock: 100 } }]) {
-        assert.equal(createProductSchema.safeParse(body).success, false);
+    const validProduct = { name: 'A', slug: 'a', price: 1, stock: 0, images: [] };
+    assert.equal(createProductSchema.safeParse(validProduct).success, true);
+
+    const invalidProducts = [
+        { body: { ...validProduct, price: -1 }, path: 'price' },
+        { body: { ...validProduct, price: 1.001 }, path: 'price' },
+        { body: { ...validProduct, stock: 1.5 }, path: 'stock' },
+        { body: { ...validProduct, $set: { stock: 100 } }, code: 'unrecognized_keys' },
+    ];
+    for (const { body, path, code } of invalidProducts) {
+        const result = createProductSchema.safeParse(body);
+        assert.equal(result.success, false);
+        assert.ok(result.error.issues.some(issue => path ? issue.path[0] === path : issue.code === code));
     }
+
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'Foo-Bar', price: 1 }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, sku: '  ' }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, description: '  ' }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, compareAtPrice: -1 }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, tags: ['  '] }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, tags: Array(21).fill('tag') }).success, false);
+    assert.equal(createProductSchema.safeParse({ name: 'A', slug: 'a', price: 1, categoryId: 'not-an-object-id' }).success, false);
+
+    const parsed = createProductSchema.parse({
+        name: 'A', slug: 'a', price: 1, categoryId: '507F1F77BCF86CD799439011', tags: [' coffee '],
+    });
+    assert.equal(parsed.categoryId, '507f1f77bcf86cd799439011');
+    assert.deepEqual(parsed.tags, ['coffee']);
+    assert.equal(parsed.sku, undefined);
+    assert.equal(parsed.description, undefined);
+    assert.equal(createProductSchema.safeParse({
+        name: 'A', slug: 'a', price: 1, tenantId: '507f1f77bcf86cd799439011',
+    }).success, false);
     assert.equal(updateProductSchema.safeParse({}).success, false);
     assert.deepEqual(updateProductSchema.parse({ name: 'Updated' }), { name: 'Updated' });
 });

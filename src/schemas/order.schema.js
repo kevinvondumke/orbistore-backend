@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const objectIdSchema = z.string().regex(
     /^[a-fA-F0-9]{24}$/, 
-    'Invalid product or order ID'
+    'Invalid product, category or order ID'
 ).toLowerCase();
 
 // Unknown fields (including client prices/totals) are stripped.
